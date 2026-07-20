@@ -61,6 +61,12 @@ returns exit code `2`.
 GitTip does not perform variable expansion, command substitution, pathname
 expansion, tilde expansion, or any other shell expansion.
 
+Because their resulting argument values cannot be determined statically,
+version 1 rejects parameter expansion, arithmetic expansion, command
+substitution, process substitution, and ANSI-C or locale-translated quoting.
+Quoted pathname patterns and tildes remain literal tokens for analysis; GitTip
+does not expand them.
+
 ## 4. Unsupported shell syntax
 
 GitTip rejects these active shell operators:
@@ -85,6 +91,9 @@ text. Command substitution using `$(` or backticks remains active inside
 double quotes, so GitTip rejects it there. Operators inside single quotes or
 escaped with a backslash are ordinary argument text. Newlines are rejected in
 every quoting mode.
+
+Version 1 also rejects comments, environment assignments before the command,
+negated commands, subshells, compound commands, and other shell program forms.
 
 | Input | Result |
 |---|---|
