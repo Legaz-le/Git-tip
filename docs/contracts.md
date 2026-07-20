@@ -150,7 +150,22 @@ when it begins with `-`. The parser preserves argument order.
 | Executable is not exactly `git` | Report a non-Git command | 4 |
 | Unsupported Git subcommand | Render a generic explanation | 5 |
 
-An unsupported subcommand names the recognized subcommand and suggests
+When more than one error condition applies, GitTip evaluates them in this
+order and returns the exit code for the first matching condition:
+
+1. invalid CLI use
+2. malformed quoting or escaping
+3. unsupported shell syntax
+4. executable is not exactly `git`
+5. unsupported Git subcommand
+6. explanation result
+
+Internal application failures return exit code `1` whenever they occur.
+
+For example, `bash -c git status && rm file` returns exit code `3` because
+unsupported shell syntax is checked before the executable name.
+
+An unsupported subcommand names the unsupported subcommand and suggests
 running `git <subcommand> -h`. It must not claim specific effects or risk.
 
 An unknown subcommand option does not prevent a base explanation when GitTip
@@ -181,7 +196,7 @@ Every successful JSON explanation contains all fields shown below:
 {
   "schemaVersion": 1,
   "command": "git reset --hard HEAD~1",
-  "summary": "Moves HEAD and the current branch to another commit.",
+  "summary": "Moves HEAD to another commit and updates the current branch when HEAD is attached.",
   "effects": [
     {
       "area": "working-tree",
@@ -189,7 +204,7 @@ Every successful JSON explanation contains all fields shown below:
     }
   ],
   "risk": "danger",
-  "riskMessage": "Uncommitted tracked changes may be permanently discarded.",
+  "riskMessage": "Uncommitted tracked changes and obstructing untracked paths may be permanently discarded.",
   "alternatives": [
     "Preserve needed changes before running the reset."
   ],
@@ -215,43 +230,58 @@ JSON property names and risk values are stable integration contracts.
 
 ## 9. Reset command contract
 
-Unless a pathspec is present, the target commit defaults to `HEAD`. The default
-reset mode is `--mixed`.
+The target commit or tree-ish defaults to `HEAD`, including when a pathspec is
+present. The default reset mode is `--mixed`. A pathspec changes which index
+entries are reset; it does not change the default target.
+
+For reset forms that move HEAD, GitTip describes the effect as follows:
+
+- HEAD moves to the target commit.
+- If HEAD is attached to a branch, that branch moves to the target commit.
+- If HEAD is detached, no branch moves.
 
 ### `git reset HEAD~1`
 
-- moves HEAD and the current branch to `HEAD~1`
+- moves HEAD to `HEAD~1`
+- moves the current branch to `HEAD~1` only when HEAD is attached
 - resets the index to match `HEAD~1`
 - preserves working-tree changes
 - has risk `change`
 
 ### `git reset --soft HEAD~1`
 
-- moves HEAD and the current branch to `HEAD~1`
+- moves HEAD to `HEAD~1`
+- moves the current branch to `HEAD~1` only when HEAD is attached
 - preserves the index
 - preserves the working tree
-- has risk `warning` because it rewrites local branch history
+- has risk `warning` because it can rewrite local branch history when HEAD is
+  attached
 
 ### `git reset --mixed HEAD~1`
 
-- moves HEAD and the current branch to `HEAD~1`
+- moves HEAD to `HEAD~1`
+- moves the current branch to `HEAD~1` only when HEAD is attached
 - resets the index to match `HEAD~1`
 - preserves working-tree changes
 - has risk `change`
 
 ### `git reset --hard HEAD~1`
 
-- moves HEAD and the current branch to `HEAD~1`
+- moves HEAD to `HEAD~1`
+- moves the current branch to `HEAD~1` only when HEAD is attached
 - resets the index to match `HEAD~1`
 - resets tracked working-tree files to match `HEAD~1`
+- may delete untracked files or directories that obstruct tracked paths being
+  written
 - has risk `danger`
-- warns that uncommitted tracked changes may be permanently discarded
+- warns that uncommitted tracked changes and obstructing untracked paths may be
+  permanently discarded
 - suggests preserving needed changes before resetting
 
 ### `git reset HEAD -- file.txt`
 
 - resets `file.txt` in the index to match `HEAD`
-- does not move HEAD or the current branch
+- does not move HEAD or any branch
 - preserves the working-tree file
 - has risk `change`
 
