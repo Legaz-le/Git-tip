@@ -63,10 +63,11 @@ expansion, tilde expansion, or any other shell expansion.
 
 ## 4. Unsupported shell syntax
 
-GitTip rejects active, unquoted and unescaped shell operators:
+GitTip rejects these active shell operators:
 
 ```text
 ;
+&
 &&
 ||
 |
@@ -79,8 +80,11 @@ $(
 newline
 ```
 
-Operators inside quotes or escaped with a backslash are ordinary argument
-text. GitTip does not interpret them as shell syntax.
+Shell control operators inside single or double quotes are ordinary argument
+text. Command substitution using `$(` or backticks remains active inside
+double quotes, so GitTip rejects it there. Operators inside single quotes or
+escaped with a backslash are ordinary argument text. Newlines are rejected in
+every quoting mode.
 
 | Input | Result |
 |---|---|
@@ -88,6 +92,8 @@ text. GitTip does not interpret them as shell syntax.
 | `git log \| cat` | Accept |
 | `git commit -m "A && B"` | Accept |
 | `git add 'file;name.txt'` | Accept |
+| `git commit -m '$(date)'` | Accept |
+| `git commit -m "$(date)"` | Reject |
 | ``git status `whoami` `` | Reject |
 | `git status > output.txt` | Reject |
 
